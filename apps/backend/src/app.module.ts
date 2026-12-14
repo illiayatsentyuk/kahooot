@@ -11,11 +11,11 @@ import { AppService } from "./app.service";
 import { AppExceptionFilter } from "./common/filters/exception.filter";
 import appConfig from "./config/app.config";
 import { swaggerConfig } from "./config/swagger.config";
+import { GameModule } from "./game/game.module";
 import { TransformInterceptor } from "./interceptors/transform.interceptor";
 import { CustomLoggerModule } from "./logger/custom-logger.module";
 import { LoggerExampleController } from "./logger/logger-example.controller";
 import { LoggerExampleService } from "./logger/logger-example.service";
-import { PrismaModule } from "./prisma/prisma.module";
 
 @Module({
   imports: [
@@ -40,7 +40,7 @@ import { PrismaModule } from "./prisma/prisma.module";
       isGlobal: true,
     }),
     SentryModule.forRoot(),
-    PrismaModule,
+    GameModule,
   ],
   controllers: [AppController, LoggerExampleController],
   providers: [

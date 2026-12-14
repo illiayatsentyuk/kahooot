@@ -61,6 +61,13 @@
   }
 }
 
+// Desktop-first counterpart of `media`: applies below $size.
+@mixin media-down($size) {
+  @media (max-width: #{$size - 1px}) {
+    @content;
+  }
+}
+
 @mixin media-height($size) {
   @media (min-height: #{$size}) {
     @content;

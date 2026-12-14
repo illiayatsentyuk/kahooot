@@ -21,6 +21,9 @@ export class TransformInterceptor<T>
     context: ExecutionContext,
     next: CallHandler,
   ): Observable<SuccessResponse<T>> {
+    // Socket handlers shape their own acknowledgements.
+    if (context.getType() !== "http") return next.handle();
+
     return next.handle().pipe(
       map((data) => ({
         success: true,

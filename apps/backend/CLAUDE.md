@@ -14,8 +14,8 @@ Exact dependency versions live in `package.json`. Package manager is **pnpm** (`
 | Config | `@nestjs/config` 4, plus `dotenv` in `src/main.ts` |
 | HTTP validation | `class-validator` 0.15 and `class-transformer` 0.5, global `ValidationPipe` |
 | API docs | `@nestjs/swagger` 11, UI at `/api` |
-| Database | PostgreSQL via Prisma 7 (`prisma` and `@prisma/client` 7.8) and `pg` |
-| Driver | `@prisma/adapter-pg` (Prisma 7 requires a driver adapter) |
+| Database | PostgreSQL; `pg` driver installed, no ORM or data layer yet |
+| Realtime | `@nestjs/websockets` + `@nestjs/platform-socket.io` (socket.io 4), in-memory game rooms |
 | Request context | `nestjs-cls` 7 (installed; not registered on `AppModule` yet) |
 | Errors and traces | `@sentry/nestjs` and `@sentry/profiling-node` (Better Stack DSN) |
 | Unit and e2e tests | Vitest 5, `@nestjs/testing`, Supertest, SWC via `unplugin-swc` |
@@ -41,10 +41,6 @@ pnpm test:watch      # vitest
 pnpm test:cov        # vitest run --coverage
 pnpm test:debug      # vitest --inspect-brk --no-file-parallelism
 pnpm test:e2e        # vitest run --config ./vitest.config.e2e.ts
-
-pnpm exec prisma generate
-pnpm exec prisma migrate dev
-pnpm exec prisma studio
 ```
 
 Run one unit file with `pnpm exec vitest run src/app.controller.spec.ts`. Filter by name with `-t "should return"`.
@@ -52,8 +48,6 @@ Run one unit file with `pnpm exec vitest run src/app.controller.spec.ts`. Filter
 ## Layout
 
 ```
-prisma/schema.prisma          # PostgreSQL datasource; no models yet
-prisma.config.ts              # Prisma 7 config; datasource URL is DIRECT_URL
 src/main.ts                   # bootstrap: CORS, ValidationPipe, Swagger, listen
 src/app.module.ts             # root module (SentryModule, AppController, AppService)
 src/app.controller.ts
@@ -62,6 +56,7 @@ src/instrument.ts             # Sentry.init (not imported by main.ts yet)
 src/config/app.config.ts      # registerAs("app"): port, APP_ENV, FRONTEND_URL
 src/config/swagger.config.ts  # OpenAPI document builder
 src/logger/                   # CustomLoggerService + Sentry breadcrumbs
+src/game/                     # live games over socket.io (see Game)
 test/app.e2e-spec.ts          # scaffold e2e (see Testing)
 biome.json
 vitest.config.ts
@@ -83,19 +78,48 @@ Feature code belongs under `src/`. Nest file names stay kebab-case with the usua
 - Enables CORS with `origin: true` and `credentials: true`.
 - Registers a global `ValidationPipe`: `whitelist`, `forbidNonWhitelisted`, and `transform`.
 - Serves Swagger at `/api` from `swaggerConfig()` in `src/config/swagger.config.ts` (Bearer auth scheme `access-token`).
-- Listens on `PORT`, or `3000`.
+- Listens on `PORT`, or `3000`, on every network interface unless `HOST` is set, and logs the LAN addresses so phones on the same Wi-Fi can reach the game server.
 
-`AppModule` imports `CustomLoggerModule`, `ClsModule`, `ConfigModule`, `SentryModule`, and `PrismaModule`. `GET /` returns `Hello World!`.
+`AppModule` imports `CustomLoggerModule`, `ClsModule`, `ConfigModule`, `SentryModule`, and `GameModule`. `GET /` returns `Hello World!`.
 
 `ClsModule` is global. Its middleware stores `queryId` from the `x-request-id` header, or a new UUID. `CustomLoggerService` prefixes log lines with that id.
 
 Sentry setup lives in `src/instrument.ts` (`BETTERSTACK_DSN`, tracing and profiling sample rates `1.0`), imported from `src/main.ts`. Do not commit DSN values or other secrets.
 
+## Game (WebSockets)
+
+`src/game/` runs live quiz games over socket.io, namespace `/game`, on the same port as HTTP. Nothing is stored in the database: rooms live in memory in `GameService`, so a restart ends every game. Rooms expire after 2 hours without activity, or 30 minutes after the final screen.
+
+| File | Role |
+| --- | --- |
+| `game-room.ts` | One game's state and rules (join, answer, scoring, ranking). No timers or I/O; the caller passes the time |
+| `game.service.ts` | Room registry, PIN generation, question deadline timers, expiry sweep. Emits `updated` / `closed` |
+| `game.gateway.ts` | Socket protocol. Validates payloads, tracks which socket is which player, broadcasts snapshots |
+| `game.views.ts` | Per-recipient snapshots: `HostView` and `PlayerView`. A player never gets `correctIndex` before the question closes |
+| `dto/game.dto.ts` | `class-validator` DTOs, checked with `validatePayload` (the global `ValidationPipe` covers HTTP only) |
+
+Client requests use socket.io acknowledgements and get `{ ok: true, data }` or `{ ok: false, error: { code, message } }` (`GameErrorCode` in `game.errors.ts`).
+
+| Event | Who | Payload |
+| --- | --- | --- |
+| `room:check` | anyone | `{ pin }` |
+| `host:create` | host | `{ title, className, questions[] }` → `{ pin, hostToken, state }` |
+| `host:resume` | host | `{ pin, hostToken }` |
+| `host:set-join-closed`, `host:kick` | host | `{ isClosed }`, `{ playerId }` |
+| `host:start`, `host:skip`, `host:next`, `host:end` | host | none |
+| `player:join` | player | `{ pin, firstName, lastName, className }` → `{ playerId, playerToken, state }` |
+| `player:resume` | player | `{ pin, playerId, playerToken }` |
+| `player:rename`, `player:answer`, `player:leave` | player | profile, `{ optionIndex }`, none |
+
+Server pushes: `host:state` (to hosts), `player:state` (to each player), `player:kicked`, `room:closed`. A socket is authorised once by `host:create`/`host:resume` or `player:join`/`player:resume`; later requests rely on that. The server closes a question at its deadline, or as soon as every connected player has answered. Scoring: a correct answer earns 1000 points if instant, down to 500 at the deadline.
+
+The global `TransformInterceptor` and `AppExceptionFilter` only act on HTTP; gateway handlers shape their own acks.
+
 ## Logging
 
 `CustomLoggerService` extends Nest's `ConsoleLogger` (Nest 9+ rejects `extends Logger` in `useLogger`). Each call adds a Sentry breadcrumb, then writes the log unless the level or context is filtered.
 
-`CustomLoggerModule` is global. `src/main.ts` calls `app.useLogger(app.get(CustomLoggerService))` with `bufferLogs: true`, so Nest's own logs go through it. Inject `CustomLoggerService` in application classes. `AppExceptionFilter` logs 5xx as errors and other statuses as warnings. `PrismaService` logs connect and disconnect.
+`CustomLoggerModule` is global. `src/main.ts` calls `app.useLogger(app.get(CustomLoggerService))` with `bufferLogs: true`, so Nest's own logs go through it. Inject `CustomLoggerService` in application classes. `AppExceptionFilter` logs 5xx as errors and other statuses as warnings.
 
 Level and context filters come from:
 
@@ -107,25 +131,18 @@ Level and context filters come from:
 
 ## Database
 
-Prisma 7, PostgreSQL:
-
-- Generator `prisma-client`, `moduleFormat = "cjs"`, output `generated/prisma` (from `prisma/schema.prisma` that is `../generated/prisma`).
-- The connection string is `DIRECT_URL` in `prisma.config.ts`, not a `url` on the datasource block.
-- Migrations directory: `prisma/migrations`.
-- `@prisma/adapter-pg` and `pg` are installed. There is no `PrismaService` and no models yet. When you add a client, construct it with the driver adapter (`PrismaPg`). `prisma-json-types-generator` is a dev dependency for JSON field types.
-
-Local Prisma MCP for agents is `.agents/mcp.json` (`npx prisma mcp`).
+PostgreSQL. The `pg` driver is installed, but there is no ORM or data-access layer yet. `.env` holds `DATABASE_URL` and `DIRECT_URL`.
 
 ## Environment
 
-`.env` is gitignored. Names the code and Prisma config read:
+`.env` is gitignored. Names the code reads:
 
 | Variable | Used by |
 | --- | --- |
 | `PORT` | `main.ts`, `app.config.ts` (default `3000`) |
+| `HOST` | `main.ts`; bind address (default: all interfaces) |
 | `APP_ENV` | `app.config.ts` (default `development`) |
 | `FRONTEND_URL` | `app.config.ts` (default `http://localhost:5173`) |
-| `DIRECT_URL` | `prisma.config.ts` |
 | `BETTERSTACK_DSN` | `instrument.ts` |
 | `APP_LOGGER_LEVEL` | `logger.const.ts` |
 | `APP_LOGGER_EXCLUDED_CONTEXT` | `logger.const.ts` |
@@ -173,8 +190,7 @@ Load these from `.agents/skills/` when the task matches:
 
 | Skill | Use when |
 | --- | --- |
-| `nestjs-expert` | Modules, DI, pipes, guards, interceptors, Nest testing, wiring Prisma into Nest |
-| `prisma-expert` | Schema, migrations, relations, query shape |
+| `nestjs-expert` | Modules, DI, pipes, guards, interceptors, Nest testing |
 | `supabase-postgres-best-practices` | Postgres query, index, pooling, and schema performance. The app uses PostgreSQL; this skill is the Postgres guide, not a Supabase host requirement |
 
 ## Commits

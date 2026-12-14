@@ -15,7 +15,8 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["PORT", "HOST", "FRONTEND_URL", "APP_*", "NUXT_*", "NODE_ENV"]
     }
   }
 }

@@ -13,6 +13,15 @@ export class AppExceptionFilter implements ExceptionFilter {
   constructor(private readonly logger: CustomLoggerService) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
+    // Game gateway handlers answer errors through acks; anything reaching
+    // here from a socket is unexpected, so log it instead of writing an
+    // HTTP response that does not exist.
+    if (host.getType() !== "http") {
+      const stack = exception instanceof Error ? exception.stack : undefined;
+      this.logger.error(String(exception), stack, AppExceptionFilter.name);
+      return;
+    }
+
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 

@@ -1,3 +1,26 @@
+# Kvizo
+
+Live classroom quizzes: the teacher's screen shows the questions, students answer from their phones.
+
+- `apps/frontend` — Nuxt 4 app (host and player screens), port `4040`
+- `apps/backend` — NestJS game server over socket.io, port `3000`, rooms kept in memory
+
+## Run both on the local network
+
+```sh
+pnpm install
+pnpm dev
+```
+
+`pnpm dev` starts both apps through Turborepo. Both listen on every network interface, so phones on the same Wi-Fi can play:
+
+- the frontend prints `Network: http://<your-LAN-IP>:4040/`;
+- the backend logs `Reachable on the network at http://<your-LAN-IP>:3000`.
+
+Open the frontend on the teacher's computer (`localhost` works too: join links and QR codes use the LAN address in dev). Students scan the QR code in the lobby. If the wrong network address is picked (VPN, several adapters), set `NUXT_PUBLIC_LAN_HOST=192.168.x.x` in `apps/frontend/.env`. On macOS, allow incoming connections for Node when the firewall asks.
+
+---
+
 # Turborepo starter
 
 This Turborepo starter is maintained by the Turborepo core team.

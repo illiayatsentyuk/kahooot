@@ -1,0 +1,145 @@
+// Kvizo design tokens. Exposed as CSS custom properties so components and pages
+// can read them at runtime; breakpoint overrides retune spacing and type scale.
+@use "breakpoints" as *;
+@use "mixins" as *;
+
+:root {
+  // Brand
+  --c-brand-950: #1e0a45;
+  --c-brand-900: #2a0e5c;
+  --c-brand-800: #3a1488;
+  --c-brand-700: #4c1fb0;
+  --c-brand-600: #6234d9;
+  --c-brand-500: #7b4dff;
+  --c-brand-300: #b49cff;
+  --c-brand-100: #eee7ff;
+  --c-brand-50: #f7f3ff;
+
+  // Neutral
+  --c-white: #fff;
+  --c-n-50: #f6f5f9;
+  --c-n-100: #eceaf2;
+  --c-n-200: #d9d6e3;
+  --c-n-300: #bdb8cc;
+  --c-n-500: #6f6985;
+  --c-n-600: #5a5570;
+  --c-n-800: #2b2740;
+  --c-n-900: #17142a;
+
+  // Answer colors, each paired with a shape: red triangle, blue diamond,
+  // amber circle, green square.
+  --c-a-red: #d81e45;
+  --c-a-red-hover: #bf1739;
+  --c-a-red-press: #a3122f;
+  --c-a-blue: #1663d6;
+  --c-a-blue-hover: #1254b8;
+  --c-a-blue-press: #0e4597;
+  --c-a-amber: #b27400;
+  --c-a-amber-hover: #9a6400;
+  --c-a-amber-press: #805300;
+  --c-a-green: #1e8a3c;
+  --c-a-green-hover: #187532;
+  --c-a-green-press: #125f28;
+
+  // Semantic
+  --c-success: #1e8a3c;
+  --c-success-bg: #e3f5e8;
+  --c-success-text: #15652b;
+  --c-error: #d81e45;
+  --c-error-bg: #fde7ec;
+  --c-error-text: #a3122f;
+  --c-warning: #8a5a00;
+  --c-warning-bg: #fff3d6;
+  --c-info: #1663d6;
+  --c-info-bg: #e4eefd;
+  --c-gold: #f2b705;
+  --c-silver: #c3c7d1;
+  --c-bronze: #d98c52;
+
+  // Roles
+  --c-bg-stage: var(--c-brand-800);
+  --c-bg-app: var(--c-n-50);
+  --c-surface: var(--c-white);
+  --c-text: var(--c-n-900);
+  --c-text-muted: var(--c-n-600);
+  --c-text-on-dark: var(--c-white);
+  --c-text-on-dark-muted: rgb(255 255 255 / 78%);
+  --c-border: var(--c-n-200);
+  --focus-ring: 0 0 0 3px #fff, 0 0 0 6px var(--c-info);
+
+  // Spacing (4px base)
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --s-20: 80px;
+  --gutter: 32px;
+
+  // Radius
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  // Elevation
+  --sh-1: 0 1px 2px rgb(23 20 42 / 8%), 0 2px 6px rgb(23 20 42 / 8%);
+  --sh-2: 0 8px 24px rgb(23 20 42 / 16%);
+  --sh-3: 0 16px 48px rgb(23 20 42 / 28%);
+  --sh-press: inset 0 -4px 0 rgb(0 0 0 / 24%);
+  --sh-press-sm: inset 0 -2px 0 rgb(0 0 0 / 24%);
+
+  // Typography
+  --font: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fw-med: 500;
+  --fw-semi: 600;
+  --fw-bold: 700;
+  --fw-xbold: 800;
+  --fw-black: 900;
+  --fs-display: 64px;
+  --fs-h1: 48px;
+  --fs-h2: 36px;
+  --fs-h3: 28px;
+  --fs-h4: 22px;
+  --fs-lg: 18px;
+  --fs-md: 16px;
+  --fs-sm: 14px;
+  --fs-xs: 12px;
+  --fs-question: clamp(22px, 2.9vw, 44px);
+  --fs-pin: clamp(40px, 5vw, 72px);
+  --lh-tight: 1.15;
+  --lh-snug: 1.3;
+  --lh-body: 1.5;
+
+  // Control heights
+  --ctrl-sm: 44px;
+  --ctrl-md: 52px;
+  --ctrl-lg: 64px;
+
+  // Motion
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @include media-down($lg) {
+    --gutter: 24px;
+    --fs-h1: 40px;
+    --fs-display: 52px;
+  }
+
+  @include media-down($md) {
+    --gutter: 16px;
+    --fs-h1: 32px;
+    --fs-h2: 28px;
+    --fs-h3: 24px;
+    --fs-display: 40px;
+  }
+}

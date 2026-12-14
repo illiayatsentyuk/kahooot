@@ -1,6 +1,7 @@
 import "dotenv/config";
 import "./instrument";
 
+import { networkInterfaces } from "node:os";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { SwaggerModule } from "@nestjs/swagger";
@@ -26,6 +27,26 @@ async function bootstrap() {
   SwaggerModule.setup("api", app, document);
 
   const port = Number(process.env.PORT) || 3000;
-  await app.listen(port);
+  // Without HOST, Node listens on every interface, so phones on the same
+  // network can reach the game server during development.
+  const host = process.env.HOST || undefined;
+  if (host) await app.listen(port, host);
+  else await app.listen(port);
+
+  const logger = app.get(CustomLoggerService);
+  for (const address of lanAddresses()) {
+    logger.log(
+      `Reachable on the network at http://${address}:${port}`,
+      "Bootstrap",
+    );
+  }
+}
+
+function lanAddresses(): string[] {
+  return Object.values(networkInterfaces())
+    .flat()
+    .filter((address) => address?.family === "IPv4" && !address.internal)
+    .map((address) => address?.address ?? "")
+    .filter(Boolean);
 }
 bootstrap();
