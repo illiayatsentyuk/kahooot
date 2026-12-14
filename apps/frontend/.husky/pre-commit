@@ -1,0 +1,5 @@
+# GUI Git clients (Cursor, Xcode) do not inherit the shell PATH.
+export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+
+CI=true pnpm run lint:fix
+CI=true pnpm run lint:css:fix

@@ -1,0 +1,11 @@
+---
+description: Enforce project conventions and coding standards from AGENTS.md
+globs:
+  - "src/**/*.ts"
+  - "src/**/*.vue"
+  - "tests/**/*.ts"
+alwaysApply: true
+---
+See project guidelines in AGENTS.md (root directory).  
+Always follow the stack, code style, architecture, naming, error handling, testing, and LLM interaction rules described there.  
+Specific instructions in a prompt override the general rules in AGENTS.md.
